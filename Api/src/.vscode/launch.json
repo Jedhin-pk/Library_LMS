@@ -1,0 +1,12 @@
+
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": ".NET 8 Library API",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/LibraryMangement.API.csproj"
+    }
+  ]
+}

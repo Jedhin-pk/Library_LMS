@@ -1,0 +1,6 @@
+@LibraryMangement.API_HostAddress = http://localhost:5028
+
+GET {{LibraryMangement.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
