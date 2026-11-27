@@ -1,4 +1,5 @@
 using LibraryMangement.Domain.LibraryManagement;
+using LibraryMangement.API.Infrastructure;
 using LibraryMangement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,7 +9,7 @@ namespace LibraryMangement.API.EndpointDefinitions
     {
         public static void RegisterEndpoints(WebApplication app)
         {
-            var bookRoutes = app.MapGroup("/api/books").WithTags("Books");
+            var bookRoutes = app.MapGroup("/api/books").WithTags("Books").RequirePagePermission("Books");
 
             bookRoutes.MapGet("/", GetBooks).WithName("GetBooks");
             bookRoutes.MapGet("/{id:int}", GetBookById).WithName("GetBookById");
@@ -26,7 +27,15 @@ namespace LibraryMangement.API.EndpointDefinitions
                 .OrderBy(book => book.BookId)
                 .ToListAsync(cancellationToken);
 
-            return TypedResults.Ok(books.Select(ToDto));
+            var bookIds = books.Select(book => book.BookId).ToArray();
+            var checkedOutCopies = await dbContext.CirculationRecords
+                .Where(record => record.ReturnedAt == null && bookIds.Contains(record.BookId))
+                .GroupBy(record => record.BookId)
+                .Select(group => new { BookId = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.BookId, item => item.Count, cancellationToken);
+
+            return TypedResults.Ok(books.Select(book => ToDto(book,
+                (book.CopiesAvailable ?? 0) + checkedOutCopies.GetValueOrDefault(book.BookId))));
         }
 
         private static async Task<IResult> GetBookById(int id, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -37,7 +46,14 @@ namespace LibraryMangement.API.EndpointDefinitions
                 .Include(book => book.Publisher)
                 .FirstOrDefaultAsync(book => book.BookId == id, cancellationToken);
 
-            return book is null ? TypedResults.NotFound() : TypedResults.Ok(ToDto(book));
+            if (book is null)
+            {
+                return TypedResults.NotFound();
+            }
+
+            var checkedOutCopies = await dbContext.CirculationRecords
+                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null, cancellationToken);
+            return TypedResults.Ok(ToDto(book, (book.CopiesAvailable ?? 0) + checkedOutCopies));
         }
 
         private static async Task<IResult> CreateBook(BookWriteDto request, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -64,7 +80,7 @@ namespace LibraryMangement.API.EndpointDefinitions
 
             await dbContext.Entry(book).Reference(value => value.Author).LoadAsync(cancellationToken);
             await dbContext.Entry(book).Reference(value => value.Publisher).LoadAsync(cancellationToken);
-            return TypedResults.CreatedAtRoute(ToDto(book), "GetBookById", new { id = book.BookId });
+            return TypedResults.CreatedAtRoute(ToDto(book, book.CopiesAvailable ?? 0), "GetBookById", new { id = book.BookId });
         }
 
         private static async Task<IResult> UpdateBook(int id, BookWriteDto request, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -95,7 +111,9 @@ namespace LibraryMangement.API.EndpointDefinitions
             book.UpdatedDate = DateTime.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            return TypedResults.Ok(ToDto(book));
+            var checkedOutCopies = await dbContext.CirculationRecords
+                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null, cancellationToken);
+            return TypedResults.Ok(ToDto(book, (book.CopiesAvailable ?? 0) + checkedOutCopies));
         }
 
         private static async Task<IResult> DeleteBook(int id, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -160,7 +178,7 @@ namespace LibraryMangement.API.EndpointDefinitions
             }
         }
 
-        private static BookDto ToDto(Book book) => new()
+        private static BookDto ToDto(Book book, int totalCopies) => new()
         {
             BookId = book.BookId,
             Title = book.Title,
@@ -181,6 +199,7 @@ namespace LibraryMangement.API.EndpointDefinitions
                 Address = book.Publisher.Address
             },
             CopiesAvailable = book.CopiesAvailable,
+            TotalCopies = totalCopies,
             Language = book.Language,
             Location = book.location,
             TenantId = book.TenantId,
@@ -215,6 +234,7 @@ namespace LibraryMangement.API.EndpointDefinitions
         public int PublisherId { get; set; }
         public BookPublisherDto? Publisher { get; set; }
         public int? CopiesAvailable { get; set; }
+        public int TotalCopies { get; set; }
         public string? Language { get; set; }
         public string? Location { get; set; }
         public int? TenantId { get; set; }

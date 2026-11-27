@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { getBooks, type Book } from "../../../services/bookService";
-import { checkoutBook, getCirculationRecords, returnBook, type CirculationRecord } from "../../../services/circulationService";
+import { checkoutBook, getCirculationRecords, returnBook, undoReturnBook, type CirculationRecord } from "../../../services/circulationService";
 import { getUsers, type User } from "../../../services/userService";
+import { formatDateDDMMYYYY } from "../../../services/dateFormat";
+import { getCurrentRole } from "../../../services/authService";
+import SortablePaginatedTable, { type TableColumn } from "../components/SortablePaginatedTable";
+
+function localDateValue(date: Date): string {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
 
 const Circulation: React.FC = () => {
   const [books, setBooks] = useState<Book[]>([]);
@@ -12,12 +20,13 @@ const Circulation: React.FC = () => {
   const [dueAt, setDueAt] = useState(() => {
     const due = new Date();
     due.setDate(due.getDate() + 14);
-    due.setMinutes(due.getMinutes() - due.getTimezoneOffset());
-    return due.toISOString().slice(0, 16);
+    return localDateValue(due);
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const loadData = async () => {
     setError("");
@@ -39,7 +48,8 @@ const Circulation: React.FC = () => {
   };
 
   useEffect(() => {
-    void loadData();
+    const load = async () => { await loadData(); };
+    void load();
   }, []);
 
   const handleCheckout = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -47,7 +57,7 @@ const Circulation: React.FC = () => {
     setError("");
     setSaving(true);
     try {
-      await checkoutBook(Number(bookId), Number(userId), dueAt ? new Date(dueAt).toISOString() : undefined);
+      await checkoutBook(Number(bookId), Number(userId), dueAt ? new Date(`${dueAt}T23:59:59`).toISOString() : undefined);
       setBookId("");
       setUserId("");
       await loadData();
@@ -71,6 +81,45 @@ const Circulation: React.FC = () => {
     }
   };
 
+  const handleUndoReturn = async (recordId: number) => {
+    setError("");
+    setSaving(true);
+    try {
+      await undoReturnBook(recordId);
+      await loadData();
+    } catch (requestError) {
+      setError(getErrorMessage(requestError, "Could not revert the book return."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const filteredRecords = records.filter(record => {
+    const memberName = [record.firstName, record.lastName].filter(Boolean).join(" ");
+    const matchesSearch = [
+      record.bookTitle, memberName, record.username, record.bookId, record.userId,
+    ].some(value => String(value ?? "").toLowerCase().includes(search.trim().toLowerCase()));
+    const overdue = !record.returnedAt && new Date(record.dueAt) < new Date();
+    const status = record.returnedAt ? "returned" : overdue ? "overdue" : "checked-out";
+    return matchesSearch && (statusFilter === "all" || statusFilter === status);
+  });
+
+  const columns: TableColumn<CirculationRecord>[] = [
+    { key: "bookTitle", title: "Book", value: record => record.bookTitle, render: record => record.bookTitle || `Book #${record.bookId}` },
+    { key: "member", title: "Member", value: record => [record.firstName, record.lastName].filter(Boolean).join(" ") || record.username, render: record => [record.firstName, record.lastName].filter(Boolean).join(" ") || record.username || `Member #${record.userId}` },
+    { key: "checkedOutAt", title: "Checked Out", value: record => Date.parse(record.checkedOutAt), render: record => formatDateDDMMYYYY(record.checkedOutAt) },
+    { key: "dueAt", title: "Due", value: record => Date.parse(record.dueAt), render: record => formatDateDDMMYYYY(record.dueAt) },
+    { key: "returnedAt", title: "Returned", value: record => record.returnedAt ? Date.parse(record.returnedAt) : null, render: record => formatDateDDMMYYYY(record.returnedAt) },
+    { key: "status", title: "Status", value: record => record.returnedAt ? "Returned" : new Date(record.dueAt) < new Date() ? "Overdue" : "Checked out", render: record => {
+      const overdue = !record.returnedAt && new Date(record.dueAt) < new Date();
+      const status = record.returnedAt ? "Returned" : overdue ? "Overdue" : "Checked out";
+      return <span className={`badge ${record.returnedAt ? "bg-secondary" : overdue ? "bg-danger" : "bg-primary"}`}>{status}</span>;
+    } },
+    { key: "actions", title: "Action", sortable: false, render: record => record.returnedAt
+      ? getCurrentRole()?.toLowerCase() === "superadmin" && <button className="btn btn-sm btn-outline-warning" onClick={() => void handleUndoReturn(record.circulationRecordId)} disabled={saving}>Revert return</button>
+      : <button className="btn btn-sm btn-outline-success" onClick={() => void handleReturn(record.circulationRecordId)} disabled={saving}>Return</button> },
+  ];
+
   return (
     <div className="container-fluid">
       <h4 className="mb-3">Circulation</h4>
@@ -93,12 +142,12 @@ const Circulation: React.FC = () => {
               <label className="form-label" htmlFor="circulationMember">Member</label>
               <select id="circulationMember" className="form-select" required value={userId} onChange={event => setUserId(event.target.value)} disabled={loading || saving}>
                 <option value="">Select a member</option>
-                {members.map(member => <option key={member.userId} value={member.userId}>{[member.firstName, member.lastName].filter(Boolean).join(" ") || member.username} ({member.username})</option>)}
+                {members.map(member => <option key={member.userId} value={member.userId}>{[member.firstName, member.lastName].filter(Boolean).join(" ") || `Member #${member.userId}`}</option>)}
               </select>
             </div>
             <div className="col-md-3">
               <label className="form-label" htmlFor="circulationDueAt">Due date</label>
-              <input id="circulationDueAt" type="datetime-local" className="form-control" required value={dueAt} onChange={event => setDueAt(event.target.value)} disabled={saving} />
+              <input id="circulationDueAt" type="date" className="form-control" required min={localDateValue(new Date())} value={dueAt} onChange={event => setDueAt(event.target.value)} disabled={saving} />
             </div>
             <div className="col-md-1 d-grid">
               <button type="submit" className="btn btn-primary" disabled={loading || saving || books.every(book => (book.copiesAvailable ?? 0) <= 0) || members.length === 0}>Checkout</button>
@@ -112,29 +161,14 @@ const Circulation: React.FC = () => {
 
       <div className="card shadow-sm">
         <div className="card-header"><h5 className="mb-0">Checkout history</h5></div>
-        <div className="card-body p-0">
-          <div className="table-responsive">
-            <table className="table table-hover mb-0">
-              <thead className="table-light"><tr><th>Book</th><th>Member</th><th>Checked Out</th><th>Due</th><th>Returned</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={7} className="text-center py-4">Loading circulation records...</td></tr>
-                  : records.length === 0 ? <tr><td colSpan={7} className="text-center py-4">No circulation records found.</td></tr>
-                    : records.map(record => {
-                      const overdue = !record.returnedAt && new Date(record.dueAt) < new Date();
-                      const status = record.returnedAt ? "Returned" : overdue ? "Overdue" : "Checked out";
-                      return <tr key={record.circulationRecordId}>
-                        <td>{record.bookTitle || `Book #${record.bookId}`}</td>
-                        <td>{[record.firstName, record.lastName].filter(Boolean).join(" ") || record.username || `Member #${record.userId}`}</td>
-                        <td>{new Date(record.checkedOutAt).toLocaleString()}</td>
-                        <td>{new Date(record.dueAt).toLocaleString()}</td>
-                        <td>{record.returnedAt ? new Date(record.returnedAt).toLocaleString() : "-"}</td>
-                        <td><span className={`badge ${record.returnedAt ? "bg-secondary" : overdue ? "bg-danger" : "bg-primary"}`}>{status}</span></td>
-                        <td>{!record.returnedAt && <button className="btn btn-sm btn-outline-success" onClick={() => void handleReturn(record.circulationRecordId)} disabled={saving}>Return</button>}</td>
-                      </tr>;
-                    })}
-              </tbody>
-            </table>
+        <div className="card-header bg-white">
+          <div className="row g-2">
+            <div className="col"><input className="form-control" type="search" aria-label="Filter circulation records" placeholder="Filter by book or member..." value={search} onChange={event => setSearch(event.target.value)} /></div>
+            <div className="col-md-3"><select className="form-select" aria-label="Filter circulation by status" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="checked-out">Checked out</option><option value="overdue">Overdue</option><option value="returned">Returned</option></select></div>
           </div>
+        </div>
+        <div className="card-body p-0">
+          <SortablePaginatedTable rows={filteredRecords} columns={columns} rowKey={record => record.circulationRecordId} initialSort="dueAt" initialDirection="desc" resetKey={`${search}|${statusFilter}`} loading={loading} loadingMessage="Loading circulation records..." emptyMessage="No matching circulation records found." />
         </div>
       </div>
     </div>

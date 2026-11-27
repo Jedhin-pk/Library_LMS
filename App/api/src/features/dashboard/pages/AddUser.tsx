@@ -7,13 +7,15 @@ const AddUser: React.FC = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState<UserFormData>({
     userId: 0,
-    tenantId: "",
     firstName: "",
     lastName: "",
-    username: "",
+    gender: "",
+    age: "",
+    phoneNumber: "",
     email: "",
     password: "",
-    role: "",
+    role: "Member",
+    permissions: [],
     active: 1,
   });
   const [error, setError] = useState<string>("");
@@ -24,13 +26,14 @@ const AddUser: React.FC = () => {
     setSaving(true);
     try {
       await createUser({
-        tenantId: form.tenantId === "" ? null : Number(form.tenantId),
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        username: form.username.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        role: form.role.trim(),
+        gender: form.gender,
+        age: form.age === "" ? null : Number(form.age),
+        phoneNumber: form.phoneNumber.trim(),
+        ...(form.role === "Admin" ? { email: form.email.trim(), password: form.password } : {}),
+        role: form.role,
+        permissions: form.role === "Admin" ? form.permissions : [],
         active: form.active,
       });
       navigate("/dashboard/users");
@@ -43,9 +46,27 @@ const AddUser: React.FC = () => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = event.target;
+    if (name === "permissions" && event.target instanceof HTMLInputElement) {
+      const checked = event.target.checked;
+      setForm(current => ({
+        ...current,
+        permissions: checked
+          ? [...current.permissions, value]
+          : current.permissions.filter(permission => permission !== value),
+      }));
+      return;
+    }
+    if (name === "role") {
+      setForm(current => ({
+        ...current,
+        role: value,
+        ...(value === "Admin" ? {} : { email: "", password: "", permissions: [] }),
+      }));
+      return;
+    }
     setForm(current => ({
       ...current,
-      [name]: name === "active" ? Number(value) : name === "tenantId" ? (value === "" ? "" : Number(value)) : value,
+      [name]: name === "active" ? Number(value) : name === "age" ? (value === "" ? "" : Number(value)) : value,
     }));
   };
 

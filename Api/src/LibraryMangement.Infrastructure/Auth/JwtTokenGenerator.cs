@@ -14,6 +14,11 @@ namespace LibraryMangement.Infrastructure.Auth
 {
     public class JwtTokenGenerator:IJwtTokenGenerator
     {
+        private static readonly string[] FullAccessAdminPermissions =
+        [
+            "Books", "Authors", "Publishers", "Circulation", "Reports", "Settings"
+        ];
+
         private readonly IConfiguration _config;
 
         public JwtTokenGenerator(IConfiguration config)
@@ -22,15 +27,27 @@ namespace LibraryMangement.Infrastructure.Auth
         }
         public string GenerateToken(User user)
         {
-            var claims = new[]
+            var claims = new List<Claim>
             {
                 new Claim(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
                 new Claim(ClaimTypes.Role, user.Role ?? "User")
             };
+            if (string.Equals(user.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                claims.Add(new Claim("permission", "Members"));
+                var permissions = string.Equals(user.Email?.Trim(), "admin@library.com", StringComparison.OrdinalIgnoreCase)
+                    ? FullAccessAdminPermissions
+                    : user.Permissions?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+                foreach (var permission in permissions)
+                {
+                    claims.Add(new Claim("permission", permission));
+                }
+            }
 
             var key = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(_config["JwtSettings:Key"]!)
+                Encoding.UTF8.GetBytes(_config["JwtSettings:Key"]
+                    ?? throw new InvalidOperationException("JwtSettings:Key must be configured through a secret provider."))
             );
 
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

@@ -1,4 +1,5 @@
 using LibraryMangement.Domain.LibraryManagement;
+using LibraryMangement.API.Infrastructure;
 using LibraryMangement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,11 +9,14 @@ namespace LibraryMangement.API.EndpointDefinitions
     {
         public static void RegisterEndpoints(WebApplication app)
         {
-            var routes = app.MapGroup("/api/circulation").WithTags("Circulation");
+            var routes = app.MapGroup("/api/circulation").WithTags("Circulation").RequirePagePermission("Circulation");
             routes.MapGet("/", GetRecords).WithName("GetCirculationRecords");
             routes.MapGet("/{id:int}", GetRecordById).WithName("GetCirculationRecordById");
             routes.MapPost("/checkout", Checkout).WithName("CheckoutBook");
             routes.MapPost("/{id:int}/return", ReturnBook).WithName("ReturnBook");
+            routes.MapPost("/{id:int}/undo-return", UndoReturnBook)
+                .WithName("UndoReturnBook")
+                .RequireAuthorization(policy => policy.RequireRole("SuperAdmin"));
         }
 
         private static async Task<IResult> GetRecords(LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -23,7 +27,7 @@ namespace LibraryMangement.API.EndpointDefinitions
                 .AsNoTracking()
                 .Include(record => record.Book)
                 .Include(record => record.User)
-                .OrderByDescending(record => record.CheckedOutAt)
+                .OrderByDescending(record => record.DueAt)
                 .ToListAsync(cancellationToken);
 
             return TypedResults.Ok(records.Select(ToDto));
@@ -73,7 +77,9 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return TypedResults.Conflict(new { error = "No copies of this book are available." });
             }
 
-            var user = await dbContext.Users.FirstOrDefaultAsync(value => value.UserId == request.UserId, cancellationToken);
+            var user = await dbContext.Users.FirstOrDefaultAsync(
+                value => value.UserId == request.UserId && value.Role == "Member",
+                cancellationToken);
             if (user is null)
             {
                 return TypedResults.NotFound(new { error = "Member not found or inactive." });
@@ -155,6 +161,46 @@ namespace LibraryMangement.API.EndpointDefinitions
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
+            return TypedResults.Ok(ToDto(record));
+        }
+
+        private static async Task<IResult> UndoReturnBook(int id, LibraryDbContext dbContext, CancellationToken cancellationToken)
+        {
+            if (id <= 0)
+            {
+                return TypedResults.BadRequest(new { error = "Circulation record ID must be positive." });
+            }
+
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var record = await dbContext.CirculationRecords
+                .IgnoreQueryFilters()
+                .Include(value => value.Book)
+                .Include(value => value.User)
+                .FirstOrDefaultAsync(value => value.CirculationRecordId == id && value.Active != -1, cancellationToken);
+
+            if (record is null)
+            {
+                return TypedResults.NotFound(new { error = "Circulation record not found." });
+            }
+
+            if (!record.ReturnedAt.HasValue)
+            {
+                return TypedResults.Conflict(new { error = "This book has not been returned." });
+            }
+
+            if (record.Book.CopiesAvailable is null or <= 0)
+            {
+                return TypedResults.Conflict(new { error = "No available copy can be reserved for this checkout." });
+            }
+
+            var now = DateTime.UtcNow;
+            record.ReturnedAt = null;
+            record.UpdatedDate = now;
+            record.Book.CopiesAvailable--;
+            record.Book.UpdatedDate = now;
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(ToDto(record));
         }
     }

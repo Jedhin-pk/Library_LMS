@@ -1,4 +1,4 @@
-import axios from "axios";
+import apiClient from "./apiClient";
 
 export type Book = {
   bookId: number;
@@ -18,6 +18,7 @@ export type Book = {
     address: string | null;
   } | null;
   copiesAvailable: number | null;
+  totalCopies: number;
   language: string;
   location: string;
   tenantId: number | null;
@@ -42,8 +43,8 @@ export type BookWrite = {
 
 const API_URL = "http://localhost:5028/api/books";
 
-export const getBooks = () => axios.get<Book[]>(API_URL);
-export const getBook = (id: number) => axios.get<Book>(`${API_URL}/${id}`);
-export const createBook = (book: BookWrite) => axios.post<Book>(API_URL, book);
-export const updateBook = (id: number, book: BookWrite) => axios.put<Book>(`${API_URL}/${id}`, book);
-export const deleteBook = (id: number) => axios.delete(`${API_URL}/${id}`);
+export const getBooks = () => apiClient.get<Book[]>(API_URL);
+export const getBook = (id: number) => apiClient.get<Book>(`${API_URL}/${id}`);
+export const createBook = (book: BookWrite) => apiClient.post<Book>(API_URL, book);
+export const updateBook = (id: number, book: BookWrite) => apiClient.put<Book>(`${API_URL}/${id}`, book);
+export const deleteBook = (id: number) => apiClient.delete(`${API_URL}/${id}`);

@@ -1,6 +1,12 @@
 @LibraryMangement.API_HostAddress = http://localhost:5028
+@superAdminToken = replace-with-a-valid-super-admin-token
 
-GET {{LibraryMangement.API_HostAddress}}/weatherforecast/
+### Undo an accidental return (Super Admin only)
+POST {{LibraryMangement.API_HostAddress}}/api/circulation/1/undo-return
+Authorization: Bearer {{superAdminToken}}
 Accept: application/json
 
-###
+### Verify missing circulation record behavior
+POST {{LibraryMangement.API_HostAddress}}/api/circulation/999999/undo-return
+Authorization: Bearer {{superAdminToken}}
+Accept: application/json

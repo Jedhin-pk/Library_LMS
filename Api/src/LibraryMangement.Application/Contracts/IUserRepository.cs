@@ -6,6 +6,6 @@ namespace LibraryMangement.Application.Contracts
     public interface IUserRepository:IGenericRepository<User>
     {
         //Task<List<UserDto>> GetAllUsers();
-        Task<User?> GetByEmailAsync(string email);
+        Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken);
     }
 }

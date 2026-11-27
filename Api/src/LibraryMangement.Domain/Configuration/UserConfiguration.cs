@@ -13,15 +13,15 @@ namespace LibraryMangement.Domain.LibraryManagement
             builder.Property(u => u.UserId).ValueGeneratedOnAdd();
 
             builder.Property(u => u.Username)
-                .IsRequired()
+                .IsRequired(false)
                 .HasMaxLength(50);
 
             builder.Property(u => u.Email)
-                .IsRequired()
+                .IsRequired(false)
                 .HasMaxLength(100);
 
             builder.Property(u => u.Password)
-                .IsRequired()
+                .IsRequired(false)
                 .HasMaxLength(255);
 
             builder.Property(u => u.FirstName)
@@ -30,8 +30,16 @@ namespace LibraryMangement.Domain.LibraryManagement
             builder.Property(u => u.LastName)
                 .HasMaxLength(50);
 
+            builder.Property(u => u.Gender)
+                .HasMaxLength(20);
+
+            builder.Property(u => u.PhoneNumber)
+                .HasMaxLength(20);
+
             builder.Property(u => u.Role)
                 .HasMaxLength(50);
+
+            builder.Property(u => u.Permissions);
 
             // Apply GeneralAttribute configuration
             new GeneralAttributeConfiguration<User>().Configure(builder);

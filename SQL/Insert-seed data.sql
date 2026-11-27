@@ -50,8 +50,8 @@ INSERT INTO Users
 (UserId, Username, Email, Password, FirstName, LastName, Role, TenantId, Active, CreatedDate)
 VALUES
 (1, 'admin', 'admin@library.com', 'REPLACE_WITH_PASSWORD_HASH', 'Library', 'Admin', 'Admin', 1, 1, datetime('now')),
-(2, 'student01', 'student1@library.com', 'REPLACE_WITH_PASSWORD_HASH', 'Arun', 'Kumar', 'Student', 1, 1, datetime('now')),
-(3, 'student02', 'student2@library.com', 'REPLACE_WITH_PASSWORD_HASH', 'Anjali', 'Menon', 'Student', 1, 1, datetime('now'));
+(2, 'student01', 'student1@library.com', 'REPLACE_WITH_PASSWORD_HASH', 'Arun', 'Kumar', 'Member', 1, 1, datetime('now')),
+(3, 'student02', 'student2@library.com', 'REPLACE_WITH_PASSWORD_HASH', 'Anjali', 'Menon', 'Member', 1, 1, datetime('now'));
 
 -- 6. BOOKS
 INSERT INTO Books

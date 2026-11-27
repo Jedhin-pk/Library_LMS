@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getBooks, type Book } from "../../../services/bookService";
+import SortablePaginatedTable, { type TableColumn } from "../components/SortablePaginatedTable";
 
 const BookDetails: React.FC = () => {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [search, setSearch] = useState("");
+  const [availability, setAvailability] = useState("all");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -38,10 +41,36 @@ const BookDetails: React.FC = () => {
     };
   }, [reload]);
 
+  const filteredBooks = books.filter(book => {
+    const authorName = [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" ");
+    const matchesSearch = [
+      book.title, authorName, book.isbn, book.publisher?.name, book.language, book.location, book.bookId,
+    ].some(value => String(value ?? "").toLowerCase().includes(search.trim().toLowerCase()));
+    const isAvailable = (book.copiesAvailable ?? 0) > 0;
+    return matchesSearch && (availability === "all" || (availability === "available" ? isAvailable : !isAvailable));
+  });
+
+  const columns: TableColumn<Book>[] = [
+    { key: "number", title: "#", value: book => book.bookId, render: (_book, index) => index + 1 },
+    { key: "title", title: "Title", value: book => book.title, render: book => book.title },
+    { key: "author", title: "Author", value: book => [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" "), render: book => [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" ") || "-" },
+    { key: "isbn", title: "ISBN", value: book => book.isbn, render: book => book.isbn || "-" },
+    { key: "publisher", title: "Publisher", value: book => book.publisher?.name, render: book => book.publisher?.name || "-" },
+    { key: "copiesAvailable", title: "Copies Available", value: book => book.copiesAvailable ?? 0, render: book => book.copiesAvailable ?? 0 },
+    { key: "totalCopies", title: "Total Copies", value: book => book.totalCopies ?? 0, render: book => book.totalCopies ?? book.copiesAvailable ?? 0 },
+    { key: "language", title: "Language", value: book => book.language, render: book => book.language },
+    { key: "location", title: "Location", value: book => book.location, render: book => book.location },
+    { key: "status", title: "Status", value: book => (book.copiesAvailable ?? 0) > 0 ? 1 : 0, render: book => {
+      const available = (book.copiesAvailable ?? 0) > 0;
+      return <span className={`badge ${available ? "bg-success" : "bg-danger"}`}>{available ? "Available" : "Out of stock"}</span>;
+    } },
+    { key: "actions", title: "Actions", sortable: false, render: book => <button className="btn btn-sm btn-outline-secondary" onClick={() => navigate(`/dashboard/books/edit/${book.bookId}`)}>Edit</button> },
+  ];
+
   return (
     <div className="container-fluid">
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4>Book List</h4>
+      <div className="page-heading">
+        <div><h2>Book List</h2><p>Browse and manage the books in your catalog.</p></div>
         <button className="btn btn-primary" onClick={() => navigate("/dashboard/books/add")}>+ Add Book</button>
       </div>
 
@@ -53,56 +82,14 @@ const BookDetails: React.FC = () => {
       )}
 
       <div className="card shadow-sm">
+        <div className="card-header bg-white p-3">
+          <div className="row g-2">
+            <div className="col"><input className="form-control" type="search" aria-label="Filter books" placeholder="Filter by title, author, ISBN, publisher, or location..." value={search} onChange={event => setSearch(event.target.value)} /></div>
+            <div className="col-md-3"><select className="form-select" aria-label="Filter by availability" value={availability} onChange={event => setAvailability(event.target.value)}><option value="all">All availability</option><option value="available">Available</option><option value="unavailable">Out of stock</option></select></div>
+          </div>
+        </div>
         <div className="card-body p-0">
-          <table className="table table-hover mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>#</th>
-                <th>Title</th>
-                <th>Author</th>
-                <th>ISBN</th>
-                <th>Publisher</th>
-                <th>Copies Available</th>
-                <th>Language</th>
-                <th>Location</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={10} className="text-center py-4">Loading books...</td></tr>
-              ) : books.length === 0 ? (
-                <tr><td colSpan={10} className="text-center py-4">No books found.</td></tr>
-              ) : books.map((book, index) => {
-                const available = (book.copiesAvailable ?? 0) > 0;
-                const authorName = [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" ");
-
-                return (
-                  <tr key={book.bookId}>
-                    <td>{index + 1}</td>
-                    <td>{book.title}</td>
-                    <td>{authorName || "-"}</td>
-                    <td>{book.isbn || "-"}</td>
-                    <td>{book.publisher?.name || "-"}</td>
-                    <td>{book.copiesAvailable ?? 0}</td>
-                    <td>{book.language}</td>
-                    <td>{book.location}</td>
-                    <td>
-                      <span className={`badge ${available ? "bg-success" : "bg-danger"}`}>
-                        {available ? "Available" : "Out of stock"}
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      <button className="btn btn-sm btn-outline-secondary" onClick={() => navigate(`/dashboard/books/edit/${book.bookId}`)}>
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <SortablePaginatedTable rows={filteredBooks} columns={columns} rowKey={book => book.bookId} initialSort="title" resetKey={`${search}|${availability}`} loading={loading} loadingMessage="Loading books..." emptyMessage="No matching books found." />
         </div>
       </div>
     </div>

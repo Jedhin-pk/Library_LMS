@@ -38,7 +38,6 @@ const newErrors: Partial<LoginForm> = {};
 }
 
 const handleSubmit=async (e:React.FormEvent)=>{
-  debugger;
   e.preventDefault();
   setSubmitted(true);
 
@@ -47,13 +46,13 @@ const handleSubmit=async (e:React.FormEvent)=>{
   try {
     await login(form);
     navigate("/dashboard"); // redirect after success
-  } catch (error) {
+  } catch {
     setErrors({ password: "Invalid email or password" });
   }
 }
 
   return (
-    <div className="card shadow-lg border-0" style={{ width: "380px" }}>
+    <div className="card login-card shadow-lg border-0">
       <div className="card-body p-4">
         <h3 className="text-center mb-4 fw-bold">Login</h3>
 

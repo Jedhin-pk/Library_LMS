@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getBook, updateBook, type Book, type BookWrite } from "../../../services/bookService";
 import BookForm, { type BookFormData } from "../components/BookForm";
+import { formatDateDDMMYYYY } from "../../../services/dateFormat";
 
 const emptyForm: BookFormData = {
   title: "",
@@ -104,9 +105,9 @@ const EditBook: React.FC = () => {
             <dl className="row mb-0">
               <dt className="col-sm-3">Book ID</dt><dd className="col-sm-9">{book.bookId}</dd>
               <dt className="col-sm-3">Created By ID</dt><dd className="col-sm-9">{book.createdById ?? "-"}</dd>
-              <dt className="col-sm-3">Created Date</dt><dd className="col-sm-9">{book.createdDate ? new Date(book.createdDate).toLocaleString() : "-"}</dd>
+              <dt className="col-sm-3">Created Date</dt><dd className="col-sm-9">{formatDateDDMMYYYY(book.createdDate)}</dd>
               <dt className="col-sm-3">Updated By ID</dt><dd className="col-sm-9">{book.updatedById ?? "-"}</dd>
-              <dt className="col-sm-3">Updated Date</dt><dd className="col-sm-9">{book.updatedDate ? new Date(book.updatedDate).toLocaleString() : "-"}</dd>
+              <dt className="col-sm-3">Updated Date</dt><dd className="col-sm-9">{formatDateDDMMYYYY(book.updatedDate)}</dd>
             </dl>
           </>}
         </div>

@@ -12,10 +12,10 @@ namespace LibraryMangement.API.EndpointDefinitions
             var authRouteGroup = app.MapGroup("/api/auth").WithTags("Authentication");
             authRouteGroup.MapPost("/login", Login).AllowAnonymous().WithName("Login").Accepts<LoginDto>("application/json").Produces<APIResponse>(200, "application/json");
         }
-        private static async Task<IResult> Login(LoginDto loginDto, IMediator mediator)
+        private static async Task<IResult> Login(LoginDto loginDto, IMediator mediator, CancellationToken cancellationToken)
         {
             APIResponse resultObj = new();
-            var token = await mediator.Send(new LoginRequest(loginDto.Email, loginDto.Password));
+            var token = await mediator.Send(new LoginRequest(loginDto.Email, loginDto.Password), cancellationToken);
             
             if (!string.IsNullOrEmpty(token))
             {

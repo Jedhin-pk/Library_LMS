@@ -15,6 +15,10 @@ namespace LibraryMangement.API.Infrastructure
         {
             var jwtSettings = configuration.GetSection("JwtSettings");
             var secretKey = jwtSettings.GetValue<string>("Key");
+            if (string.IsNullOrWhiteSpace(secretKey) || System.Text.Encoding.UTF8.GetByteCount(secretKey) < 32)
+            {
+                throw new InvalidOperationException("Configure JwtSettings:Key with at least 32 bytes using a secret provider.");
+            }
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = "JwtBearer";
@@ -41,10 +45,7 @@ namespace LibraryMangement.API.Infrastructure
         {
             services.AddAuthorization(options =>
             {
-                //options.AddPolicy("AdminPolicy", policy =>
-                //    policy.RequireClaim("Role", "Admin"));
-                //options.AddPolicy("UserPolicy", policy =>
-                //    policy.RequireClaim("Role", "User", "Admin"));
+                options.AddPolicy("SuperAdmin", policy => policy.RequireRole("SuperAdmin"));
             });
             return services;
         }
@@ -52,6 +53,10 @@ namespace LibraryMangement.API.Infrastructure
         private static IServiceCollection AddCorsPolicy(this IServiceCollection services, IConfiguration configuration)
         {
             var allowedOrigins = configuration.GetSection("AllowedOrigins").Get<string[]>();
+            if (allowedOrigins is null || allowedOrigins.Length == 0)
+            {
+                throw new InvalidOperationException("Configure at least one AllowedOrigins value.");
+            }
 
             services.AddCors(options =>
             {

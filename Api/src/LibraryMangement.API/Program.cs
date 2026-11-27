@@ -5,6 +5,7 @@ using LibraryMangement.Application.Contracts;
 using LibraryMangement.Infrastructure.Auth;
 using LibraryMangement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
 using Serilog;
 
 
@@ -22,6 +23,7 @@ builder.Services.AddPersistenceServices(builder.Configuration, builder.Environme
 builder.Services.ConfigureApplicationService();
 
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
 builder.Services.AddSingleton<JwtTokenGenerator>();
 
 Log.Logger = new LoggerConfiguration()
@@ -63,31 +65,79 @@ using (var scope = app.Services.CreateScope())
             CREATE INDEX IF NOT EXISTS "IX_CirculationRecords_ReturnedAt" ON "CirculationRecords" ("ReturnedAt");
             """);
 
-        if (!dbContext.Users.IgnoreQueryFilters().Any())
+        SqliteUserSchemaBootstrapper.EnsureSchema(dbContext);
+    }
+}
+
+var superAdminEmail = builder.Configuration["SuperAdmin:Email"]?.Trim().ToLowerInvariant();
+var superAdminPassword = builder.Configuration["SuperAdmin:Password"];
+if (string.IsNullOrWhiteSpace(superAdminEmail) || string.IsNullOrWhiteSpace(superAdminPassword))
+{
+    app.Logger.LogWarning("Super Admin bootstrap is not configured. Set SuperAdmin:Email and SuperAdmin:Password using a secret provider.");
+}
+else if (!MailAddress.TryCreate(superAdminEmail, out _) || superAdminEmail.Length > 100 || superAdminPassword.Length is < 12 or > 128)
+{
+    throw new InvalidOperationException("Super Admin bootstrap requires a valid email and a password between 12 and 128 characters.");
+}
+else
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<LibraryDbContext>();
+    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+    var superAdmin = dbContext.Users.IgnoreQueryFilters()
+        .FirstOrDefault(user => user.Role == "SuperAdmin");
+    if (superAdmin is null)
+    {
+        var existingEmail = dbContext.Users.IgnoreQueryFilters().FirstOrDefault(user => user.Email == superAdminEmail);
+        if (existingEmail is not null && !string.Equals(existingEmail.Role, "Admin", StringComparison.OrdinalIgnoreCase))
         {
-            dbContext.Users.Add(new LibraryMangement.Domain.LibraryManagement.User
-            {
-                Username = "admin",
-                Email = "admin@library.com",
-                Password = "Vayanasala@123",
-                FirstName = "Admin",
-                LastName = "User",
-                Role = "Admin",
-                Active = 1,
-                CreatedDate = DateTime.UtcNow
-            });
-            dbContext.SaveChanges();
+            throw new InvalidOperationException("The configured Super Admin email is already assigned to a non-Admin user.");
         }
-        else
+        superAdmin = existingEmail;
+    }
+
+    if (superAdmin is null)
+    {
+        superAdmin = new LibraryMangement.Domain.LibraryManagement.User
         {
-            var defaultAdmin = dbContext.Users.IgnoreQueryFilters()
-                .FirstOrDefault(u => u.Email == "admin@library.com" && u.Password == "Admin@123");
-            if (defaultAdmin != null)
-            {
-                defaultAdmin.Password = "Vayanasala@123";
-                dbContext.SaveChanges();
-            }
-        }
+            CreatedDate = DateTime.UtcNow,
+            Active = 1
+        };
+        dbContext.Users.Add(superAdmin);
+    }
+
+    var username = superAdminEmail.Split('@')[0];
+    superAdmin.Username = username[..Math.Min(username.Length, 50)];
+    superAdmin.Email = superAdminEmail;
+    if (!passwordHasher.Verify(superAdminPassword, superAdmin.Password))
+    {
+        superAdmin.Password = passwordHasher.Hash(superAdminPassword);
+    }
+    superAdmin.FirstName = "Super";
+    superAdmin.LastName = "Admin";
+    superAdmin.Role = "SuperAdmin";
+    superAdmin.Active = 1;
+    superAdmin.Permissions = null;
+    dbContext.SaveChanges();
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<LibraryDbContext>();
+    var passwordHasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+    var legacyAdmins = dbContext.Users.IgnoreQueryFilters()
+        .Where(user => (user.Role == "Admin" || user.Role == "SuperAdmin") && user.Password != null)
+        .ToList();
+    var upgradedAny = false;
+    foreach (var admin in legacyAdmins.Where(user => passwordHasher.NeedsRehash(user.Password)))
+    {
+        admin.Password = passwordHasher.Hash(admin.Password!);
+        upgradedAny = true;
+    }
+
+    if (upgradedAny)
+    {
+        dbContext.SaveChanges();
     }
 }
 

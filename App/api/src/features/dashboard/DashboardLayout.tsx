@@ -1,95 +1,67 @@
-import { Outlet,NavLink } from "react-router-dom";
+import { Outlet, NavLink } from "react-router-dom";
 import React from "react";
+import { getCurrentRole, hasPagePermission } from "../../services/authService";
 
-const DashboardLayout:React.FC=()=>{
+const navItems = [
+  { label: "Dashboard", to: "/dashboard", icon: "■", permission: null },
+  { label: "Books", to: "/dashboard/books", icon: "▤", permission: "Books" },
+  { label: "Authors", to: "/dashboard/authors", icon: "A", permission: "Authors" },
+  { label: "Publishers", to: "/dashboard/publishers", icon: "P", permission: "Publishers" },
+  { label: "Members", to: "/dashboard/members", icon: "M", permission: "Members" },
+  { label: "Circulation", to: "/dashboard/circulation", icon: "↔", permission: "Circulation" },
+  { label: "Reports", to: "/dashboard/reports", icon: "▥", permission: "Reports" },
+  { label: "Settings", to: "/dashboard/settings", icon: "⚙", permission: "Settings" },
+];
 
+const DashboardLayout: React.FC = () => {
+  const role = getCurrentRole();
   const handleLogout = () => {
-  localStorage.removeItem("token");
-  window.location.href = "/auth/login";
-};
+    localStorage.removeItem("token");
+    window.location.href = "/auth/login";
+  };
 
-    return (
-    <div className="container-fluid min-vh-100 d-flex flex-column p-0">
-      
-      {/* HEADER */}
-      <header className="navbar navbar-dark bg-dark px-3">
-        <span className="navbar-brand mb-0 h1">Dashboard</span>
-        <div className="text-white">
-          Welcome, User
+  return (
+    <div className="app-shell">
+      <header className="app-header d-flex">
+        <div className="brand-wrap">
+          <span className="brand-mark">V</span>
+          <span className="brand-name">Vijnanodhayam Vayansala</span>
+        </div>
+        <div className="header-content">
+          <span className="header-title">Library Management</span>
+          <div className="profile-chip">
+            <span>{role === "SuperAdmin" ? "Super Admin" : role || "User"}</span>
+            <span className="profile-avatar">{role?.[0] ?? "U"}</span>
+          </div>
         </div>
       </header>
 
-      {/* BODY */}
-      <div className="flex-grow-1 d-flex">
-        
-        {/* SIDEBAR */}
-        <aside className="bg-light border-end" style={{ width: "240px" }}>
-          <ul className="nav flex-column p-3">
-            <li className="nav-item">
-              <NavLink to="/dashboard" className="nav-link">
-                Dashboard
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/books" className="nav-link">
-                Books
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/authors" className="nav-link">
-                Authors
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/publishers" className="nav-link">
-                Publishers
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/members" className="nav-link">
-                Members
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/circulation" className="nav-link">
-                Circulation
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/reports" className="nav-link">
-                Reports
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/dashboard/settings" className="nav-link">
-                Settings
-              </NavLink>
-            </li>
-            <li className="nav-item mt-4">
-              <button
-                onClick={handleLogout}
-                className="btn btn-danger w-100"
+      <div className="app-body">
+        <aside className="app-sidebar">
+          <nav className="sidebar-nav">
+            {navItems.filter(item => !item.permission || hasPagePermission(item.permission)).map(item => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === "/dashboard"}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
               >
-                Logout
-              </button>
-            </li>
-          </ul>
+                <span className="nav-icon">{item.icon}</span>
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+            <div className="sidebar-logout">
+              <button onClick={handleLogout} className="logout-button">Logout</button>
+            </div>
+          </nav>
         </aside>
 
-        {/* MAIN CONTENT */}
-        <main className="flex-grow-1 p-4 bg-body">
+        <main className="app-main">
           <Outlet />
         </main>
-
       </div>
-
-      {/* FOOTER */}
-      <footer className="bg-dark text-white text-center py-2">
-        © 2026 My Company
-      </footer>
     </div>
-  );   
-
-}
+  );
+};
 
 export default DashboardLayout;

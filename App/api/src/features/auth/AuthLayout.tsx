@@ -4,7 +4,7 @@ import { Outlet } from "react-router-dom";
 const AuthLayout:React.FC=()=>{
     return(
        <div
-          className="min-vh-100 d-flex align-items-center justify-content-center"
+          className="auth-layout min-vh-100 d-flex align-items-center justify-content-center"
           style={{
             background: "linear-gradient(135deg, #392330ff, #7b73e5)",
           }}

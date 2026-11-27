@@ -1,4 +1,4 @@
-import axios from "axios";
+import apiClient from "./apiClient";
 
 export type CirculationRecord = {
   circulationRecordId: number;
@@ -17,8 +17,10 @@ export type CirculationRecord = {
 
 const API_URL = "http://localhost:5028/api/circulation";
 
-export const getCirculationRecords = () => axios.get<CirculationRecord[]>(API_URL);
+export const getCirculationRecords = () => apiClient.get<CirculationRecord[]>(API_URL);
 export const checkoutBook = (bookId: number, userId: number, dueAt?: string) =>
-  axios.post<CirculationRecord>(`${API_URL}/checkout`, { bookId, userId, dueAt: dueAt || null });
+  apiClient.post<CirculationRecord>(`${API_URL}/checkout`, { bookId, userId, dueAt: dueAt || null });
 export const returnBook = (recordId: number) =>
-  axios.post<CirculationRecord>(`${API_URL}/${recordId}/return`);
+  apiClient.post<CirculationRecord>(`${API_URL}/${recordId}/return`);
+export const undoReturnBook = (recordId: number) =>
+  apiClient.post<CirculationRecord>(`${API_URL}/${recordId}/undo-return`);

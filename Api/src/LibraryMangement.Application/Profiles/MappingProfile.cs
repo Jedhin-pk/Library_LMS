@@ -13,11 +13,18 @@ namespace LibraryMangement.Application.Profiles
     {
         public MappingProfile()
         {
-            CreateMap<User, UserDto>().ReverseMap();
-            CreateMap<UserCreateDto, User>().ReverseMap();
+            CreateMap<User, UserDto>()
+                .ForMember(dto => dto.Permissions, options => options.MapFrom(user =>
+                    string.IsNullOrWhiteSpace(user.Permissions)
+                        ? Array.Empty<string>()
+                        : user.Permissions.Split(',', StringSplitOptions.RemoveEmptyEntries)));
+            CreateMap<UserCreateDto, User>()
+                .ForMember(user => user.Permissions, options => options.MapFrom(dto =>
+                    dto.Permissions == null ? null : string.Join(',', dto.Permissions)));
             CreateMap<UserUpdateDto, User>()
                 .ForMember(user => user.UserId, options => options.Ignore())
-                .ReverseMap();
+                .ForMember(user => user.Permissions, options => options.MapFrom(dto =>
+                    dto.Permissions == null ? null : string.Join(',', dto.Permissions)));
 
         }
     }
