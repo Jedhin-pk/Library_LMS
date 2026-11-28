@@ -71,9 +71,9 @@ const SortablePaginatedTable = <T,>({
 
   return (
     <>
-      <div className="table-responsive">
-        <table className="table table-hover mb-0">
-          <thead className="table-light">
+      <div className="table-responsive data-table-responsive">
+        <table className="table table-hover mb-0 align-middle data-table">
+          <thead>
             <tr>
               {columns.map(column => {
                 const active = sortKey === column.key;
@@ -103,7 +103,7 @@ const SortablePaginatedTable = <T,>({
           </tbody>
         </table>
       </div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 border-top">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 border-top data-table-footer">
         <div className="d-flex align-items-center gap-2">
           <label htmlFor={pageSizeId} className="small text-muted">Rows per page</label>
           <select

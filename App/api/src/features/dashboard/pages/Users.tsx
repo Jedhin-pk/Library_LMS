@@ -32,7 +32,7 @@ const Users: React.FC = () => {
     const term = search.trim().toLowerCase();
     return users.filter(user => {
       if (user.role?.toLowerCase() === "superadmin") return false;
-      const matchesSearch = [user.firstName, user.lastName, user.email, user.username, user.role, user.userId]
+      const matchesSearch = [user.firstName, user.lastName, user.email, user.username, user.role, user.userId, user.phoneNumber]
         .some(value => String(value ?? "").toLowerCase().includes(term));
       const isActive = user.active !== 0 && user.active !== -1;
       return matchesSearch && (status === "all" || (status === "active" ? isActive : !isActive));
@@ -89,7 +89,7 @@ const Users: React.FC = () => {
       <div className="card">
         <div className="card-header bg-white p-3">
           <div className="row g-2">
-            <div className="col"><input className="form-control" type="search" aria-label="Filter users" placeholder="Filter by name, email, username, or role..." value={search} onChange={event => setSearch(event.target.value)} /></div>
+            <div className="col"><input className="form-control" type="search" aria-label="Filter users" placeholder="Filter by name, email, username, role, or phone number..." value={search} onChange={event => setSearch(event.target.value)} /></div>
             <div className="col-md-3"><select className="form-select" aria-label="Filter users by status" value={status} onChange={event => setStatus(event.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
           </div>
         </div>
