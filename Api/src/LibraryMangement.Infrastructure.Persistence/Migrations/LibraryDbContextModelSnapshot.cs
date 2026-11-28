@@ -23,46 +23,6 @@ namespace LibraryMangement.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("LibraryMangement.Domain.LibraryManagement.Author", b =>
-                {
-                    b.Property<int>("AuthorId")
-                        .HasColumnType("integer");
-
-                    b.Property<short>("Active")
-                        .HasColumnType("smallint");
-
-                    b.Property<string>("Biography")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("CreatedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("FirstName")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("LastName")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<int?>("TenantId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("UpdatedById")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("UpdatedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("AuthorId");
-
-                    b.ToTable("Authors", "Library_data");
-                });
-
             modelBuilder.Entity("LibraryMangement.Domain.LibraryManagement.Book", b =>
                 {
                     b.Property<int>("BookId")
@@ -71,10 +31,11 @@ namespace LibraryMangement.Infrastructure.Persistence.Migrations
                     b.Property<short>("Active")
                         .HasColumnType("smallint");
 
-                    b.Property<int>("AuthorId")
-                        .HasColumnType("integer");
+                    b.Property<string>("Author")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
-                    b.Property<int?>("CopiesAvailable")
+                    b.Property<int>("TotalCopies")
                         .HasColumnType("integer");
 
                     b.Property<int?>("CreatedById")
@@ -92,8 +53,9 @@ namespace LibraryMangement.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<int>("PublisherId")
-                        .HasColumnType("integer");
+                    b.Property<string>("Publisher")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int?>("TenantId")
                         .HasColumnType("integer");
@@ -115,10 +77,6 @@ namespace LibraryMangement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.HasKey("BookId");
-
-                    b.HasIndex("AuthorId");
-
-                    b.HasIndex("PublisherId");
 
                     b.ToTable("Books", "Library_data");
                 });
@@ -206,42 +164,6 @@ namespace LibraryMangement.Infrastructure.Persistence.Migrations
                     b.ToTable("Lookuptypes", "Library_data");
                 });
 
-            modelBuilder.Entity("LibraryMangement.Domain.LibraryManagement.Publisher", b =>
-                {
-                    b.Property<int>("PublisherId")
-                        .HasColumnType("integer");
-
-                    b.Property<short>("Active")
-                        .HasColumnType("smallint");
-
-                    b.Property<string>("Address")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("CreatedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<int?>("TenantId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("UpdatedById")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("UpdatedDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("PublisherId");
-
-                    b.ToTable("Publishers", "Library_data");
-                });
-
             modelBuilder.Entity("LibraryMangement.Domain.LibraryManagement.User", b =>
                 {
                     b.Property<int>("UserId")
@@ -306,25 +228,6 @@ namespace LibraryMangement.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId");
 
                     b.ToTable("Users", "Library_data");
-                });
-
-            modelBuilder.Entity("LibraryMangement.Domain.LibraryManagement.Book", b =>
-                {
-                    b.HasOne("LibraryMangement.Domain.LibraryManagement.Author", "Author")
-                        .WithMany()
-                        .HasForeignKey("AuthorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("LibraryMangement.Domain.LibraryManagement.Publisher", "Publisher")
-                        .WithMany()
-                        .HasForeignKey("PublisherId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Author");
-
-                    b.Navigation("Publisher");
                 });
 
             modelBuilder.Entity("LibraryMangement.Domain.LibraryManagement.Lookup", b =>

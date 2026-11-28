@@ -1,38 +1,11 @@
 
 PRAGMA foreign_keys = ON;
 
--- AUTHORS
-CREATE TABLE IF NOT EXISTS Authors (
-    AuthorId INTEGER PRIMARY KEY,
-    FirstName TEXT,
-    LastName TEXT,
-    Biography TEXT,
-    TenantId INTEGER,
-    Active INTEGER NOT NULL DEFAULT 1,
-    CreatedById INTEGER,
-    CreatedDate TEXT,
-    UpdatedById INTEGER,
-    UpdatedDate TEXT
-);
-
 -- LOOKUP TYPES
 CREATE TABLE IF NOT EXISTS Lookuptypes (
     LookuptypeId INTEGER PRIMARY KEY,
     Name TEXT NOT NULL,
     Description TEXT,
-    TenantId INTEGER,
-    Active INTEGER NOT NULL DEFAULT 1,
-    CreatedById INTEGER,
-    CreatedDate TEXT,
-    UpdatedById INTEGER,
-    UpdatedDate TEXT
-);
-
--- PUBLISHERS
-CREATE TABLE IF NOT EXISTS Publishers (
-    PublisherId INTEGER PRIMARY KEY,
-    Name TEXT,
-    Address TEXT,
     TenantId INTEGER,
     Active INTEGER NOT NULL DEFAULT 1,
     CreatedById INTEGER,
@@ -81,10 +54,10 @@ CREATE TABLE IF NOT EXISTS Lookups (
 CREATE TABLE IF NOT EXISTS Books (
     BookId INTEGER PRIMARY KEY,
     Title TEXT NOT NULL,
-    AuthorId INTEGER NOT NULL,
+    Author TEXT,
     ISBN TEXT,
-    PublisherId INTEGER NOT NULL,
-    CopiesAvailable INTEGER,
+    Publisher TEXT,
+    TotalCopies INTEGER NOT NULL DEFAULT 0,
     Language TEXT NOT NULL,
     location TEXT NOT NULL,
     TenantId INTEGER,
@@ -92,24 +65,10 @@ CREATE TABLE IF NOT EXISTS Books (
     CreatedById INTEGER,
     CreatedDate TEXT,
     UpdatedById INTEGER,
-    UpdatedDate TEXT,
-    CONSTRAINT FK_Books_Authors
-        FOREIGN KEY (AuthorId)
-        REFERENCES Authors (AuthorId)
-        ON DELETE RESTRICT,
-    CONSTRAINT FK_Books_Publishers
-        FOREIGN KEY (PublisherId)
-        REFERENCES Publishers (PublisherId)
-        ON DELETE RESTRICT
+    UpdatedDate TEXT
 );
 
 -- INDEXES
-CREATE INDEX IF NOT EXISTS IX_Books_AuthorId
-ON Books (AuthorId);
-
-CREATE INDEX IF NOT EXISTS IX_Books_PublisherId
-ON Books (PublisherId);
-
 CREATE INDEX IF NOT EXISTS IX_Lookups_LookUpTypeId
 ON Lookups (LookUpTypeId);
 

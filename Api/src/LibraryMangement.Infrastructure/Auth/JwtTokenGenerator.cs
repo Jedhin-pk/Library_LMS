@@ -16,7 +16,7 @@ namespace LibraryMangement.Infrastructure.Auth
     {
         private static readonly string[] FullAccessAdminPermissions =
         [
-            "Books", "Authors", "Publishers", "Circulation", "Reports", "Settings"
+            "Books", "Circulation", "Reports"
         ];
 
         private readonly IConfiguration _config;

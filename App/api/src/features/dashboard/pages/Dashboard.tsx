@@ -5,13 +5,6 @@ import { getCirculationRecords, type CirculationRecord } from "../../../services
 import { getCurrentRole, hasPagePermission } from "../../../services/authService";
 import { getUsers, type User } from "../../../services/userService";
 
-type MonthSummary = {
-  key: string;
-  label: string;
-  issued: number;
-  returned: number;
-};
-
 type Activity = {
   id: string;
   message: string;
@@ -27,7 +20,6 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [chartExpanded, setChartExpanded] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   const canViewBooks = hasPagePermission("Books");
@@ -105,10 +97,6 @@ const Dashboard: React.FC = () => {
     }).length;
   }, [activeIssues, now]);
 
-  const monthlySummary = useMemo(
-    () => buildMonthlySummary(records, now, chartExpanded ? 12 : 6),
-    [records, now, chartExpanded],
-  );
   const recentActivities = useMemo(
     () => buildRecentActivities(records, members),
     [records, members],
@@ -119,9 +107,10 @@ const Dashboard: React.FC = () => {
   return (
     <div className="container-fluid dashboard-overview">
       <div className="dashboard-heading">
-        <div>
-          <h2>Dashboard Overview</h2>
-          <p>Welcome back, {displayName}!</p>
+        <div className="dashboard-welcome-copy">
+          <span className="dashboard-welcome-eyebrow">LIBRARY MANAGEMENT</span>
+          <h2>Welcome back, {displayName}!</h2>
+          <p>Here’s your library at a glance. Have a productive day.</p>
         </div>
         <button
           type="button"
@@ -129,7 +118,7 @@ const Dashboard: React.FC = () => {
           onClick={() => setRetry(value => value + 1)}
           disabled={loading}
         >
-          {loading ? "Refreshing..." : "Refresh"}
+          {loading ? "Refreshing..." : "Refresh overview"}
         </button>
       </div>
 
@@ -173,55 +162,6 @@ const Dashboard: React.FC = () => {
           </>
         )}
       </div>
-
-      {canViewCirculation && (
-        <section className="dashboard-panel borrowing-panel" aria-labelledby="borrowing-heading">
-          <div className="dashboard-panel-heading">
-            <div>
-              <h3 id="borrowing-heading">Borrowing Statistics</h3>
-              <p>Monthly overview</p>
-            </div>
-            <span className="dashboard-period">{chartExpanded ? "12 months" : "6 months"}</span>
-          </div>
-
-          <div className="dashboard-chart-legend">
-            <span><i className="legend-dot legend-issued" />Issued</span>
-            <span><i className="legend-dot legend-returned" />Returned</span>
-          </div>
-
-          {loading && !records ? (
-            <div className="dashboard-chart-empty" role="status">Loading borrowing activity...</div>
-          ) : monthlySummary.length > 0 ? (
-            <BorrowingChart months={monthlySummary} />
-          ) : (
-            <div className="dashboard-chart-empty">No borrowing data available yet.</div>
-          )}
-
-          <div className="dashboard-chart-action">
-            <button type="button" onClick={() => setChartExpanded(value => !value)}>
-              {chartExpanded ? "Show fewer months" : "Expand chart"}
-            </button>
-          </div>
-
-          <div className="dashboard-month-table-wrap">
-            <table className="dashboard-month-table">
-              <thead>
-                <tr><th scope="col">Month</th><th scope="col">Issued</th><th scope="col">Returned</th></tr>
-              </thead>
-              <tbody>
-                {monthlySummary.slice(-5).map(month => (
-                  <tr key={month.key}>
-                    <th scope="row">{month.label}</th>
-                    <td>{month.issued}</td>
-                    <td>{month.returned}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Link className="dashboard-report-link" to="/dashboard/reports">View circulation report</Link>
-        </section>
-      )}
 
       {(canViewMembers || canViewCirculation) && (
         <section className="dashboard-panel activities-panel" aria-labelledby="activities-heading">
@@ -280,88 +220,6 @@ function MetricCard({
   );
 }
 
-function BorrowingChart({ months }: { months: MonthSummary[] }) {
-  const maxValue = Math.max(1, ...months.flatMap(month => [month.issued, month.returned]));
-  const left = 38;
-  const right = 624;
-  const baseline = 166;
-  const chartHeight = 126;
-  const step = (right - left) / months.length;
-  const barWidth = Math.min(24, step * 0.28);
-  const gap = Math.min(5, step * 0.08);
-
-  return (
-    <div className="dashboard-chart">
-      <svg viewBox="0 0 640 208" role="img" aria-label="Monthly books issued and returned">
-        {[0, 0.5, 1].map(fraction => {
-          const y = baseline - chartHeight * fraction;
-          return <line key={fraction} className="chart-grid-line" x1={left} x2={right} y1={y} y2={y} />;
-        })}
-        {months.map((month, index) => {
-          const center = left + step * (index + 0.5);
-          const issuedHeight = (month.issued / maxValue) * chartHeight;
-          const returnedHeight = (month.returned / maxValue) * chartHeight;
-          return (
-            <g key={month.key}>
-              <rect
-                className="chart-bar chart-bar-issued"
-                x={center - barWidth - gap / 2}
-                y={baseline - issuedHeight}
-                width={barWidth}
-                height={issuedHeight}
-                rx="1"
-              />
-              <rect
-                className="chart-bar chart-bar-returned"
-                x={center + gap / 2}
-                y={baseline - returnedHeight}
-                width={barWidth}
-                height={returnedHeight}
-                rx="1"
-              />
-              <text className="chart-month-label" x={center} y="194" textAnchor="middle">{month.label}</text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
-function buildMonthlySummary(records: CirculationRecord[] | null, now: Date, count: number): MonthSummary[] {
-  if (!records) return [];
-
-  const months: MonthSummary[] = [];
-  for (let offset = count - 1; offset >= 0; offset--) {
-    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
-    months.push({
-      key: monthKey(date),
-      label: new Intl.DateTimeFormat(undefined, { month: "short" }).format(date),
-      issued: 0,
-      returned: 0,
-    });
-  }
-
-  const summaries = new Map(months.map(month => [month.key, month]));
-  for (const record of records) {
-    const checkedOutAt = new Date(record.checkedOutAt);
-    if (!Number.isNaN(checkedOutAt.getTime())) {
-      const month = summaries.get(monthKey(checkedOutAt));
-      if (month) month.issued++;
-    }
-
-    if (record.returnedAt) {
-      const returnedAt = new Date(record.returnedAt);
-      if (!Number.isNaN(returnedAt.getTime())) {
-        const month = summaries.get(monthKey(returnedAt));
-        if (month) month.returned++;
-      }
-    }
-  }
-
-  return months;
-}
-
 function buildRecentActivities(
   records: CirculationRecord[] | null,
   members: User[] | null,
@@ -411,10 +269,6 @@ function buildRecentActivities(
 
 function isMemberRole(role: string | null): boolean {
   return role?.toLowerCase() === "member" || role?.toLowerCase() === "student";
-}
-
-function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function formatActivityDate(value: string): string {

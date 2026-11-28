@@ -5,12 +5,9 @@ import { getCurrentRole, hasPagePermission } from "../../services/authService";
 const navItems = [
   { label: "Dashboard", to: "/dashboard", icon: "■", permission: null },
   { label: "Books", to: "/dashboard/books", icon: "▤", permission: "Books" },
-  { label: "Authors", to: "/dashboard/authors", icon: "A", permission: "Authors" },
-  { label: "Publishers", to: "/dashboard/publishers", icon: "P", permission: "Publishers" },
   { label: "Members", to: "/dashboard/members", icon: "M", permission: "Members" },
   { label: "Circulation", to: "/dashboard/circulation", icon: "↔", permission: "Circulation" },
   { label: "Reports", to: "/dashboard/reports", icon: "▥", permission: "Reports" },
-  { label: "Settings", to: "/dashboard/settings", icon: "⚙", permission: "Settings" },
 ];
 
 const DashboardLayout: React.FC = () => {

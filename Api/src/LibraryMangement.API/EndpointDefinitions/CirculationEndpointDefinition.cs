@@ -72,7 +72,9 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return TypedResults.Conflict(new { error = "This book is inactive and cannot be checked out." });
             }
 
-            if (book.CopiesAvailable is null or <= 0)
+            var checkedOutCopies = await dbContext.CirculationRecords
+                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null && record.Active != -1, cancellationToken);
+            if (book.TotalCopies - checkedOutCopies <= 0)
             {
                 return TypedResults.Conflict(new { error = "No copies of this book are available." });
             }
@@ -89,9 +91,6 @@ namespace LibraryMangement.API.EndpointDefinitions
             {
                 return TypedResults.Conflict(new { error = "This member is inactive and cannot check out books." });
             }
-
-            book.CopiesAvailable--;
-            book.UpdatedDate = now;
 
             var record = new CirculationRecord
             {
@@ -155,9 +154,6 @@ namespace LibraryMangement.API.EndpointDefinitions
             var now = DateTime.UtcNow;
             record.ReturnedAt = now;
             record.UpdatedDate = now;
-            record.Book.CopiesAvailable = (record.Book.CopiesAvailable ?? 0) + 1;
-            record.Book.UpdatedDate = now;
-
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
@@ -188,7 +184,9 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return TypedResults.Conflict(new { error = "This book has not been returned." });
             }
 
-            if (record.Book.CopiesAvailable is null or <= 0)
+            var checkedOutCopies = await dbContext.CirculationRecords
+                .CountAsync(value => value.BookId == record.BookId && value.ReturnedAt == null && value.Active != -1, cancellationToken);
+            if (record.Book.TotalCopies - checkedOutCopies <= 0)
             {
                 return TypedResults.Conflict(new { error = "No available copy can be reserved for this checkout." });
             }
@@ -196,9 +194,6 @@ namespace LibraryMangement.API.EndpointDefinitions
             var now = DateTime.UtcNow;
             record.ReturnedAt = null;
             record.UpdatedDate = now;
-            record.Book.CopiesAvailable--;
-            record.Book.UpdatedDate = now;
-
             await dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok(ToDto(record));

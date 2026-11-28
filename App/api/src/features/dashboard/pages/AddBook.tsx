@@ -7,10 +7,10 @@ const AddBook: React.FC = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState<BookFormData>({
     title: "",
-    authorId: "",
+    author: "",
     isbn: "",
-    publisherId: "",
-    copiesAvailable: "",
+    publisher: "",
+    totalCopies: "",
     language: "",
     location: "",
     tenantId: "",
@@ -25,10 +25,10 @@ const AddBook: React.FC = () => {
     try {
       const book: BookWrite = {
         title: form.title.trim(),
-        authorId: Number(form.authorId),
+        author: form.author.trim() || null,
         isbn: form.isbn.trim() || null,
-        publisherId: Number(form.publisherId),
-        copiesAvailable: form.copiesAvailable === "" ? null : Number(form.copiesAvailable),
+        publisher: form.publisher.trim() || null,
+        totalCopies: Number(form.totalCopies),
         language: form.language.trim(),
         location: form.location.trim(),
         tenantId: form.tenantId === "" ? null : Number(form.tenantId),
@@ -45,7 +45,7 @@ const AddBook: React.FC = () => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = event.target;
-    const numericFields = ["authorId", "publisherId", "copiesAvailable", "tenantId", "active"];
+    const numericFields = ["totalCopies", "tenantId", "active"];
     setForm(current => ({ ...current, [name]: numericFields.includes(name) ? (value === "" ? "" : Number(value)) : value }));
   };
 

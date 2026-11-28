@@ -6,10 +6,10 @@ import { formatDateDDMMYYYY } from "../../../services/dateFormat";
 
 const emptyForm: BookFormData = {
   title: "",
-  authorId: "",
+  author: "",
   isbn: "",
-  publisherId: "",
-  copiesAvailable: "",
+  publisher: "",
+  totalCopies: "",
   language: "",
   location: "",
   tenantId: "",
@@ -21,6 +21,7 @@ const EditBook: React.FC = () => {
   const { id } = useParams();
   const [form, setForm] = useState<BookFormData>(emptyForm);
   const [book, setBook] = useState<Book | null>(null);
+  const [checkedOutCopies, setCheckedOutCopies] = useState(0);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -40,12 +41,13 @@ const EditBook: React.FC = () => {
         if (!isCurrent) return;
         const loaded = response.data;
         setBook(loaded);
+        setCheckedOutCopies(Math.max(0, loaded.totalCopies - (loaded.copiesAvailable ?? 0)));
         setForm({
           title: loaded.title,
-          authorId: loaded.authorId,
+          author: loaded.author ?? "",
           isbn: loaded.isbn ?? "",
-          publisherId: loaded.publisherId,
-          copiesAvailable: loaded.copiesAvailable ?? "",
+          publisher: loaded.publisher ?? "",
+          totalCopies: loaded.totalCopies,
           language: loaded.language,
           location: loaded.location,
           tenantId: loaded.tenantId ?? "",
@@ -68,10 +70,10 @@ const EditBook: React.FC = () => {
     try {
       const changes: BookWrite = {
         title: form.title.trim(),
-        authorId: Number(form.authorId),
+        author: form.author.trim() || null,
         isbn: form.isbn.trim() || null,
-        publisherId: Number(form.publisherId),
-        copiesAvailable: form.copiesAvailable === "" ? null : Number(form.copiesAvailable),
+        publisher: form.publisher.trim() || null,
+        totalCopies: Number(form.totalCopies),
         language: form.language.trim(),
         location: form.location.trim(),
         tenantId: form.tenantId === "" ? null : Number(form.tenantId),
@@ -88,7 +90,7 @@ const EditBook: React.FC = () => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = event.target;
-    const numericFields = ["authorId", "publisherId", "copiesAvailable", "tenantId", "active"];
+    const numericFields = ["totalCopies", "tenantId", "active"];
     setForm(current => ({ ...current, [name]: numericFields.includes(name) ? (value === "" ? "" : Number(value)) : value }));
   };
 
@@ -99,7 +101,7 @@ const EditBook: React.FC = () => {
         <div className="card-body">
           {error && <div className="alert alert-danger" role="alert">{error}</div>}
           {loading ? <p>Loading book...</p> : book && <>
-            <BookForm form={form} onChange={handleChange} onSubmit={handleSubmit} submitText="Update Book" disabled={saving} />
+            <BookForm form={form} onChange={handleChange} onSubmit={handleSubmit} submitText="Update Book" disabled={saving} checkedOutCopies={checkedOutCopies} />
             <hr />
             <h6>Database metadata</h6>
             <dl className="row mb-0">

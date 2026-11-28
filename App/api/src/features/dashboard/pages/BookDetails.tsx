@@ -42,9 +42,8 @@ const BookDetails: React.FC = () => {
   }, [reload]);
 
   const filteredBooks = books.filter(book => {
-    const authorName = [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" ");
     const matchesSearch = [
-      book.title, authorName, book.isbn, book.publisher?.name, book.language, book.location, book.bookId,
+      book.title, book.author, book.isbn, book.publisher, book.language, book.location, book.bookId,
     ].some(value => String(value ?? "").toLowerCase().includes(search.trim().toLowerCase()));
     const isAvailable = (book.copiesAvailable ?? 0) > 0;
     return matchesSearch && (availability === "all" || (availability === "available" ? isAvailable : !isAvailable));
@@ -53,9 +52,9 @@ const BookDetails: React.FC = () => {
   const columns: TableColumn<Book>[] = [
     { key: "number", title: "#", value: book => book.bookId, render: (_book, index) => index + 1 },
     { key: "title", title: "Title", value: book => book.title, render: book => book.title },
-    { key: "author", title: "Author", value: book => [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" "), render: book => [book.author?.firstName, book.author?.lastName].filter(Boolean).join(" ") || "-" },
+    { key: "author", title: "Author", value: book => book.author, render: book => book.author || "-" },
     { key: "isbn", title: "ISBN", value: book => book.isbn, render: book => book.isbn || "-" },
-    { key: "publisher", title: "Publisher", value: book => book.publisher?.name, render: book => book.publisher?.name || "-" },
+    { key: "publisher", title: "Publisher", value: book => book.publisher, render: book => book.publisher || "-" },
     { key: "copiesAvailable", title: "Copies Available", value: book => book.copiesAvailable ?? 0, render: book => book.copiesAvailable ?? 0 },
     { key: "totalCopies", title: "Total Copies", value: book => book.totalCopies ?? 0, render: book => book.totalCopies ?? book.copiesAvailable ?? 0 },
     { key: "language", title: "Language", value: book => book.language, render: book => book.language },

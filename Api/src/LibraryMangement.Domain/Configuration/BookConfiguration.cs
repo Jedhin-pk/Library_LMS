@@ -19,24 +19,20 @@ namespace LibraryMangement.Domain.LibraryManagement
             builder.Property(b => b.ISBN)
                 .HasMaxLength(20);
 
+            builder.Property(b => b.Author)
+                .HasMaxLength(120);
+
+            builder.Property(b => b.Publisher)
+                .HasMaxLength(100);
+
             builder.Property(b => b.Language)
                 .HasMaxLength(50);
 
             builder.Property(b => b.location)
                 .HasMaxLength(100);
 
-            builder.Property(b => b.CopiesAvailable);
-
-            // Relationships
-            builder.HasOne(b => b.Author)
-                .WithMany()
-                .HasForeignKey(b => b.AuthorId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            builder.HasOne(b => b.Publisher)
-                .WithMany()
-                .HasForeignKey(b => b.PublisherId)
-                .OnDelete(DeleteBehavior.Restrict);
+            builder.Property(b => b.TotalCopies)
+                .IsRequired();
 
             // Apply GeneralAttribute configuration
             new GeneralAttributeConfiguration<Book>().Configure(builder);

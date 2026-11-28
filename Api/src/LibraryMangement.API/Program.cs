@@ -66,6 +66,7 @@ using (var scope = app.Services.CreateScope())
             """);
 
         SqliteUserSchemaBootstrapper.EnsureSchema(dbContext);
+        SqliteBookCatalogSchemaBootstrapper.EnsureSchema(dbContext);
     }
 }
 
@@ -163,7 +164,6 @@ app.MapControllers();
 // Register endpoints
 UserEndpointDefinition.RegisterEndpoints(app);
 BookEndpointDefinition.RegisterEndpoints(app);
-CatalogEndpointDefinition.RegisterEndpoints(app);
 CirculationEndpointDefinition.RegisterEndpoints(app);
 AuthEndpointDefinition.RegisterEndpoints(app);
 

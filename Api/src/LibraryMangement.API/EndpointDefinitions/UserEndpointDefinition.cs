@@ -11,7 +11,7 @@ namespace LibraryMangement.API.EndpointDefinitions
     {
         private static readonly HashSet<string> AdminPermissions = new(StringComparer.Ordinal)
         {
-            "Books", "Authors", "Publishers", "Circulation", "Reports", "Settings"
+            "Books", "Circulation", "Reports"
         };
 
         public static void RegisterEndpoints(WebApplication app)
@@ -68,6 +68,10 @@ namespace LibraryMangement.API.EndpointDefinitions
             {
                 return TypedResults.Forbid();
             }
+            if (await IsPhoneNumberTaken(mediator, request.PhoneNumber!, null, cancellationToken))
+            {
+                return TypedResults.Conflict(new { error = "A user with this phone number already exists." });
+            }
 
             if (role == "Admin")
             {
@@ -111,6 +115,10 @@ namespace LibraryMangement.API.EndpointDefinitions
             if (role == "Admin" && !IsSuperAdmin(principal))
             {
                 return TypedResults.Forbid();
+            }
+            if (await IsPhoneNumberTaken(mediator, request.PhoneNumber!, id, cancellationToken))
+            {
+                return TypedResults.Conflict(new { error = "A user with this phone number already exists." });
             }
 
             if (role == "Admin")
@@ -160,6 +168,8 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return "Age must be between 1 and 120.";
             if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Length > 20)
                 return "A phone number of at most 20 characters is required.";
+            if (!phoneNumber.Any(character => character is >= '0' and <= '9'))
+                return "Phone number must include at least one digit.";
             return null;
         }
 
@@ -181,6 +191,17 @@ namespace LibraryMangement.API.EndpointDefinitions
             return users.Any(user => user.UserId != excludedUserId
                 && string.Equals(user.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase));
         }
+
+        private static async Task<bool> IsPhoneNumberTaken(IMediator mediator, string phoneNumber, int? excludedUserId, CancellationToken cancellationToken)
+        {
+            var normalizedPhoneNumber = NormalizePhoneNumber(phoneNumber);
+            var users = await mediator.Send(new GetAllUserRequest(), cancellationToken);
+            return users.Any(user => user.UserId != excludedUserId
+                && NormalizePhoneNumber(user.PhoneNumber) == normalizedPhoneNumber);
+        }
+
+        private static string NormalizePhoneNumber(string? phoneNumber) =>
+            new((phoneNumber ?? string.Empty).Where(character => character is >= '0' and <= '9').ToArray());
 
         private static string? NormalizeRole(string? role) => role?.Trim().ToLowerInvariant() switch
         {

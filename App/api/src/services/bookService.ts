@@ -3,20 +3,9 @@ import apiClient from "./apiClient";
 export type Book = {
   bookId: number;
   title: string;
-  authorId: number;
-  author: {
-    authorId: number;
-    firstName: string | null;
-    lastName: string | null;
-    biography: string | null;
-  } | null;
+  author: string | null;
   isbn: string | null;
-  publisherId: number;
-  publisher: {
-    publisherId: number;
-    name: string | null;
-    address: string | null;
-  } | null;
+  publisher: string | null;
   copiesAvailable: number | null;
   totalCopies: number;
   language: string;
@@ -31,10 +20,10 @@ export type Book = {
 
 export type BookWrite = {
   title: string;
-  authorId: number;
+  author: string | null;
   isbn: string | null;
-  publisherId: number;
-  copiesAvailable: number | null;
+  publisher: string | null;
+  totalCopies: number;
   language: string;
   location: string;
   tenantId: number | null;

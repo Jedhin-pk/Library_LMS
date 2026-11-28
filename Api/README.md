@@ -9,6 +9,8 @@ Configure the Super Admin bootstrap credentials outside source control:
 
 The API creates or updates the configured Super Admin at startup and stores the password as a PBKDF2-SHA256 hash. If bootstrap credentials are missing, startup logs a warning and no Super Admin account is provisioned. For local development, use .NET user-secrets; production deployments should use a managed secret store. Existing Admin passwords are upgraded to hashes during startup or at their next successful login.
 
-Admins always receive Members access. Super Admins can grant each Admin additional Books, Authors, Publishers, Circulation, Reports, and Settings access from the user form. Permission changes are included in the Admin's next login token. Members have no login credentials and cannot authenticate.
+Admins always receive Members access. Super Admins can grant each Admin additional Books, Circulation, and Reports access from the user form. Permission changes are included in the Admin's next login token. Members have no login credentials and cannot authenticate.
 
-SQLite databases are upgraded on startup for nullable Member credentials and the new profile/permission fields. PostgreSQL deployments should apply the `UserRolePermissions` EF migration before starting the updated API.
+SQLite databases are upgraded on startup for nullable Member credentials, profile/permission fields, optional free-text book Author and Publisher fields, and total book copies. Existing Author and Publisher labels are retained, and available copies are calculated from total copies minus active checkouts. PostgreSQL deployments should apply the `UserRolePermissions`, `RemoveAuthorsPublishers`, and `TotalCopiesAndCalculatedAvailability` EF migrations before starting the updated API.
+
+The equivalent SQLite catalog migration script is available at `SQL/20261128_RemoveAuthorsPublishers.sql`. Back up the database before running it manually; run it against the old schema before starting the updated API.

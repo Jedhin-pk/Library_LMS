@@ -22,28 +22,24 @@ namespace LibraryMangement.API.EndpointDefinitions
         {
             var books = await dbContext.Books
                 .AsNoTracking()
-                .Include(book => book.Author)
-                .Include(book => book.Publisher)
                 .OrderBy(book => book.BookId)
                 .ToListAsync(cancellationToken);
 
             var bookIds = books.Select(book => book.BookId).ToArray();
             var checkedOutCopies = await dbContext.CirculationRecords
-                .Where(record => record.ReturnedAt == null && bookIds.Contains(record.BookId))
+                .Where(record => record.ReturnedAt == null && record.Active != -1 && bookIds.Contains(record.BookId))
                 .GroupBy(record => record.BookId)
                 .Select(group => new { BookId = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(item => item.BookId, item => item.Count, cancellationToken);
 
             return TypedResults.Ok(books.Select(book => ToDto(book,
-                (book.CopiesAvailable ?? 0) + checkedOutCopies.GetValueOrDefault(book.BookId))));
+                checkedOutCopies.GetValueOrDefault(book.BookId))));
         }
 
         private static async Task<IResult> GetBookById(int id, LibraryDbContext dbContext, CancellationToken cancellationToken)
         {
             var book = await dbContext.Books
                 .AsNoTracking()
-                .Include(book => book.Author)
-                .Include(book => book.Publisher)
                 .FirstOrDefaultAsync(book => book.BookId == id, cancellationToken);
 
             if (book is null)
@@ -52,8 +48,8 @@ namespace LibraryMangement.API.EndpointDefinitions
             }
 
             var checkedOutCopies = await dbContext.CirculationRecords
-                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null, cancellationToken);
-            return TypedResults.Ok(ToDto(book, (book.CopiesAvailable ?? 0) + checkedOutCopies));
+                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null && record.Active != -1, cancellationToken);
+            return TypedResults.Ok(ToDto(book, checkedOutCopies));
         }
 
         private static async Task<IResult> CreateBook(BookWriteDto request, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -64,12 +60,6 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return TypedResults.BadRequest(new { error = validationError });
             }
 
-            var referencesValid = await HasValidReferences(request, dbContext, cancellationToken);
-            if (!referencesValid)
-            {
-                return TypedResults.BadRequest(new { error = "The specified author or publisher does not exist." });
-            }
-
             var book = new Book();
             Apply(request, book);
             book.CreatedDate = DateTime.UtcNow;
@@ -78,9 +68,7 @@ namespace LibraryMangement.API.EndpointDefinitions
             dbContext.Books.Add(book);
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            await dbContext.Entry(book).Reference(value => value.Author).LoadAsync(cancellationToken);
-            await dbContext.Entry(book).Reference(value => value.Publisher).LoadAsync(cancellationToken);
-            return TypedResults.CreatedAtRoute(ToDto(book, book.CopiesAvailable ?? 0), "GetBookById", new { id = book.BookId });
+            return TypedResults.CreatedAtRoute(ToDto(book, 0), "GetBookById", new { id = book.BookId });
         }
 
         private static async Task<IResult> UpdateBook(int id, BookWriteDto request, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -92,8 +80,6 @@ namespace LibraryMangement.API.EndpointDefinitions
             }
 
             var book = await dbContext.Books
-                .Include(value => value.Author)
-                .Include(value => value.Publisher)
                 .FirstOrDefaultAsync(value => value.BookId == id, cancellationToken);
 
             if (book is null)
@@ -101,19 +87,18 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return TypedResults.NotFound();
             }
 
-            var referencesValid = await HasValidReferences(request, dbContext, cancellationToken);
-            if (!referencesValid)
+            var checkedOutCopies = await dbContext.CirculationRecords
+                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null && record.Active != -1, cancellationToken);
+            if (request.TotalCopies < checkedOutCopies)
             {
-                return TypedResults.BadRequest(new { error = "The specified author or publisher does not exist." });
+                return TypedResults.Conflict(new { error = "Total copies cannot be lower than the number of books currently checked out." });
             }
 
             Apply(request, book);
             book.UpdatedDate = DateTime.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            var checkedOutCopies = await dbContext.CirculationRecords
-                .CountAsync(record => record.BookId == book.BookId && record.ReturnedAt == null, cancellationToken);
-            return TypedResults.Ok(ToDto(book, (book.CopiesAvailable ?? 0) + checkedOutCopies));
+            return TypedResults.Ok(ToDto(book, checkedOutCopies));
         }
 
         private static async Task<IResult> DeleteBook(int id, LibraryDbContext dbContext, CancellationToken cancellationToken)
@@ -131,12 +116,6 @@ namespace LibraryMangement.API.EndpointDefinitions
             return TypedResults.NoContent();
         }
 
-        private static async Task<bool> HasValidReferences(BookWriteDto request, LibraryDbContext dbContext, CancellationToken cancellationToken)
-        {
-            return await dbContext.Authors.AnyAsync(author => author.AuthorId == request.AuthorId, cancellationToken)
-                && await dbContext.Publishers.AnyAsync(publisher => publisher.PublisherId == request.PublisherId, cancellationToken);
-        }
-
         private static string? Validate(BookWriteDto request)
         {
             if (string.IsNullOrWhiteSpace(request.Title))
@@ -144,14 +123,14 @@ namespace LibraryMangement.API.EndpointDefinitions
                 return "Title is required.";
             }
 
-            if (request.AuthorId <= 0 || request.PublisherId <= 0)
+            if (request.Author?.Length > 120 || request.Publisher?.Length > 100)
             {
-                return "AuthorId and PublisherId must be positive values.";
+                return "Author cannot exceed 120 characters and Publisher cannot exceed 100 characters.";
             }
 
-            if (request.CopiesAvailable < 0)
+            if (request.TotalCopies < 0)
             {
-                return "CopiesAvailable cannot be negative.";
+                return "TotalCopies cannot be negative.";
             }
 
             if (string.IsNullOrWhiteSpace(request.Language) || string.IsNullOrWhiteSpace(request.Location))
@@ -165,10 +144,10 @@ namespace LibraryMangement.API.EndpointDefinitions
         private static void Apply(BookWriteDto request, Book book)
         {
             book.Title = request.Title!.Trim();
-            book.AuthorId = request.AuthorId;
+            book.Author = request.Author?.Trim();
             book.ISBN = request.ISBN?.Trim();
-            book.PublisherId = request.PublisherId;
-            book.CopiesAvailable = request.CopiesAvailable;
+            book.Publisher = request.Publisher?.Trim();
+            book.TotalCopies = request.TotalCopies;
             book.Language = request.Language!.Trim();
             book.location = request.Location!.Trim();
             book.TenantId = request.TenantId;
@@ -178,28 +157,15 @@ namespace LibraryMangement.API.EndpointDefinitions
             }
         }
 
-        private static BookDto ToDto(Book book, int totalCopies) => new()
+        private static BookDto ToDto(Book book, int checkedOutCopies) => new()
         {
             BookId = book.BookId,
             Title = book.Title,
-            AuthorId = book.AuthorId,
-            Author = book.Author is null ? null : new BookAuthorDto
-            {
-                AuthorId = book.Author.AuthorId,
-                FirstName = book.Author.FirstName,
-                LastName = book.Author.LastName,
-                Biography = book.Author.Biography
-            },
+            Author = book.Author,
             ISBN = book.ISBN,
-            PublisherId = book.PublisherId,
-            Publisher = book.Publisher is null ? null : new BookPublisherDto
-            {
-                PublisherId = book.Publisher.PublisherId,
-                Name = book.Publisher.Name,
-                Address = book.Publisher.Address
-            },
-            CopiesAvailable = book.CopiesAvailable,
-            TotalCopies = totalCopies,
+            Publisher = book.Publisher,
+            CopiesAvailable = Math.Max(0, book.TotalCopies - checkedOutCopies),
+            TotalCopies = book.TotalCopies,
             Language = book.Language,
             Location = book.location,
             TenantId = book.TenantId,
@@ -214,10 +180,10 @@ namespace LibraryMangement.API.EndpointDefinitions
     public sealed class BookWriteDto
     {
         public string? Title { get; set; }
-        public int AuthorId { get; set; }
+        public string? Author { get; set; }
         public string? ISBN { get; set; }
-        public int PublisherId { get; set; }
-        public int? CopiesAvailable { get; set; }
+        public string? Publisher { get; set; }
+        public int TotalCopies { get; set; }
         public string? Language { get; set; }
         public string? Location { get; set; }
         public int? TenantId { get; set; }
@@ -228,12 +194,10 @@ namespace LibraryMangement.API.EndpointDefinitions
     {
         public int BookId { get; set; }
         public string? Title { get; set; }
-        public int AuthorId { get; set; }
-        public BookAuthorDto? Author { get; set; }
+        public string? Author { get; set; }
         public string? ISBN { get; set; }
-        public int PublisherId { get; set; }
-        public BookPublisherDto? Publisher { get; set; }
-        public int? CopiesAvailable { get; set; }
+        public string? Publisher { get; set; }
+        public int CopiesAvailable { get; set; }
         public int TotalCopies { get; set; }
         public string? Language { get; set; }
         public string? Location { get; set; }
@@ -245,18 +209,4 @@ namespace LibraryMangement.API.EndpointDefinitions
         public DateTime? UpdatedDate { get; set; }
     }
 
-    public sealed class BookAuthorDto
-    {
-        public int AuthorId { get; set; }
-        public string? FirstName { get; set; }
-        public string? LastName { get; set; }
-        public string? Biography { get; set; }
-    }
-
-    public sealed class BookPublisherDto
-    {
-        public int PublisherId { get; set; }
-        public string? Name { get; set; }
-        public string? Address { get; set; }
-    }
 }
